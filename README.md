@@ -1,94 +1,175 @@
-# DP-Film-Expert-System
+# Film Recommender
 
-A film recommender written as a classic **rule-based expert system** in Prolog
-(University project, Declarative Programming, 2015 - restructured later).
+A rule-based film recommendation system built with SWI-Prolog and Python/Tkinter.
+The project uses declarative knowledge, forward and backward chaining, and certainty
+factors to recommend from a dataset of 7,721 films.
 
-## Run
+Repository: https://github.com/thedgfrog/film_recommender
 
-Needs SWI-Prolog 7 or newer.
+## Features
 
+- Mood-based genre suggestions
+- All 19 genre categories available in the dataset
+- Optional era, duration, production region, and lead-gender refinements
+- Forward-chaining inference and backward-chaining film ranking
+- Certainty factors for weighted recommendations
+- Console interface with explanation and proof tracing
+- Tkinter desktop interface
+- Automatic handling of missing or unknown runtime values
+- US co-productions classified as US-origin
+
+## Requirements
+
+- Windows, macOS, or Linux
+- [SWI-Prolog](https://www.swi-prolog.org/download/stable) 7 or newer
+- Python 3.10 or newer
+- `pyswip>=0.3.3,<0.4`
+
+Verify the tools are available:
+
+```powershell
+swipl --version
+python --version
 ```
-swipl main.pl
-?- start.
-```
 
-(`consult(expert_system)` and `start(Y).` from the first version still work.)
+## Installation
 
-## Python desktop UI
+From a PowerShell terminal:
 
-The Tkinter interface asks one question at a time using the questions in
-`kb/questions.pl`. It builds a lightweight profile from mood, then offers a
-short mood-based genre list, a "let the recommender choose" option, and a path
-to browse all 19 dataset genres. After a genre is selected, other questions
-can refine the results. Skip questions you do not care about or go back to
-change an answer. Install SWI-Prolog, then run:
-
-```
+```powershell
+git clone https://github.com/thedgfrog/film_recommender.git
+cd film_recommender
 python -m pip install -r requirements.txt
+```
+
+The Tkinter package is normally included with Python. On Linux, it may need to be
+installed separately through your system package manager.
+
+## Run the desktop application
+
+```powershell
 python ui/gui.py
 ```
 
-The knowledge base is loaded once when the application starts. Explicit genre
-and era choices are enforced; optional refinements rank the remaining films.
-The results identify refinements that did not match. Rule certainty is not a
-probability.
+The application:
 
-Run the tests:
+1. Asks for the user's mood.
+2. Presents mood-compatible genres or an option to browse every genre.
+3. Applies an explicit genre and era as hard filters.
+4. Uses optional era, duration, origin, and lead-gender answers to rank results.
+5. Reports which optional refinements did not match.
 
+## Run the console application
+
+```powershell
+swipl main.pl
 ```
+
+At the Prolog prompt:
+
+```prolog
+?- start.
+```
+
+The original entry point remains compatible:
+
+```prolog
+?- consult(expert_system).
+?- start(Y).
+```
+
+During console questions, enter `?` to explain why a question is asked. After a
+recommendation list is shown, enter a film number to inspect its proof tree. Enter
+`t` to view the forward-chaining trace.
+
+## Prolog API
+
+To obtain a ranked list without starting the console dialogue:
+
+```prolog
+?- recommend_for([mood=happy, genre=comedy], Ranked).
+```
+
+Answers use `Attribute=Value` pairs. The Python UI and tests use the following
+common values:
+
+| Attribute | Example values |
+|---|---|
+| `mood` | `sad`, `happy`, `normal` |
+| `genre` | `comedy`, `action`, `science fiction`, `horror` |
+| `era` | `older`, `decent`, `newer`, `any` |
+| `duration` | `short`, `long`, `verylong`, `any` |
+| `origin` | `usa`, `foreign`, `any` |
+| `lead` | `m`, `w`, `any` |
+
+## Tests
+
+Run the Prolog unit tests:
+
+```powershell
 swipl -g run_tests -t halt tests/tests.pl
+```
+
+Run the Python GUI unit tests:
+
+```powershell
 python -m unittest tests.test_gui
 ```
 
-## Architecture
+The test suites cover knowledge-base integrity, question generation, certainty
+calculation, era and duration boundaries, US co-production handling, ranking,
+missing runtime data, and explanation/proof behavior.
 
-The domain knowledge is separate from the control mechanism, as an expert system requires.
+## Project structure
 
-| Component | Files | Role |
+| Component | Files | Responsibility |
 |---|---|---|
-| Knowledge Base | `kb/films.pl`, `kb/schema.pl`, `kb/rules.pl`, `kb/questions.pl` | facts (7,721 films), derived attributes, IF-THEN rules, the question script |
-| Inference Engine | `engine/wm.pl`, `engine/forward.pl`, `engine/backward.pl` | working memory, certainty factors, forward and backward chaining |
-| User Interface | `ui/cli.pl`, `ui/gui.py`, `ui/explain.pl` | console and Tkinter desktop interfaces; explanation facility |
+| Knowledge base | `kb/films.pl`, `kb/schema.pl`, `kb/rules.pl`, `kb/questions.pl` | Film facts, derived attributes, rules, and question data |
+| Inference engine | `engine/wm.pl`, `engine/forward.pl`, `engine/backward.pl` | Working memory, certainty factors, and inference chaining |
+| User interface | `ui/cli.pl`, `ui/gui.py`, `ui/explain.pl` | Console UI, Tkinter UI, and explanation facility |
+| Entry point | `main.pl`, `expert_system.pl` | Application loading and backward-compatible API |
+| Tests | `tests/tests.pl`, `tests/test_gui.py` | Prolog and Python unit tests |
 
-Adding a genre rule, a film or a question means editing a file in `kb/`; the engine is untouched.
+The knowledge base is separate from the inference and presentation code. Adding a
+film, rule, or question generally means changing a file in `kb/`, not the engine.
 
-## How it works
+## How inference works
 
-1. **Forward chaining (data-driven).** The mood answer goes into working memory.
-   Rules fire in a recognise-act cycle and derive genre hints, e.g. `sad => drama`,
-   `animation`, and `comedy`.
-2. **Conflict resolution.** When several rules apply, the engine picks by
-   *priority* first, then *specificity* (number of conditions), then *recency* of the matched facts.
-   Each rule fires once (refractoriness).
-3. **Certainty factors.** Every fact and rule has a certainty in [0,1].
-   A conclusion gets `rule CF * min(condition CFs)`. Several rules supporting
-   the same fact combine as `CF = a + b * (1 - a)`.
-4. **Backward chaining (goal-driven).** For each film the engine tries to prove the goal
-   `recommend(Film)` through `brule/4` rules. Explicit genre and era choices are hard
-   filters; optional refinements rank remaining films by matched count, then certainty,
-   rating and votes. Any unmatched refinements are reported.
-5. **Explanation.** Type `?` at any question to see why it is asked.
-   After the results, type a film number for its proof tree (WHY),
-   or `t` for the forward-chaining trace (HOW).
+### Forward chaining
 
-## What changed from the first version
+The mood answer is asserted into working memory. Rules derive genre hints in a
+recognize-act cycle. A rule fires once per working-memory state, and conflict
+resolution uses priority, condition specificity, and matched-fact recency.
 
-- Knowledge, engine and UI are split; the questions are data, not hard-coded `write/read` calls.
-- The all-or-nothing `test/4..7` fallback chain became weighted rules with certainty factors.
-- Answers are validated menu numbers instead of `read/1` terms that did not match the printed menus.
-- Fixed gaps in the year and duration ranges (1980/1981, 2005/2006, 90/91, 170/171).
-- Runtime `0` is treated as unknown, not as a short film; US co-productions are
-  classified as US-origin when the country list includes the United States.
-- The mood profile no longer asks for user gender. Genre suggestions are
-  mood-based, with an optional all-genres path; the subgenre question is
-  suppressed until the dataset contains meaningful subgenre annotations.
-- Fixed `(O4 == 'no' -> foreign(Y))` without an else branch, the catch-all `recommendation(X,Y,O)` clause,
-  `Channing Tatum` listed as an actress, and swapped columns in three thriller rows.
-- Fixed typos in the data (`Nomcy`, `Notykalni`, `Agnoszka`, ...).
-- Added unit tests (`plunit`).
+### Certainty factors
 
-## Possible next steps
+Each fact and rule has a certainty between `0.0` and `1.0`. A rule conclusion uses:
 
-- Negative certainty factors (disbelief) and the full MB/MD model.
-- A Rete-style network if the rule set grows to hundreds of rules.
-- Persisting a user's previous answers; loading films from CSV.
+```text
+rule certainty * minimum(condition certainty)
+```
+
+Multiple rules supporting the same fact combine with:
+
+```text
+CF = A + B * (1 - A)
+```
+
+Certainty factors represent rule confidence; they are not probabilities.
+
+### Backward chaining
+
+The engine proves recommendation goals for candidate films. Explicit genre and era
+choices are hard filters. Optional refinements are ranked by the number of matches,
+certainty, rating, and vote count. Matching refinements are reported separately from
+unmatched refinements.
+
+## Data notes
+
+- The dataset contains 7,721 film records.
+- Runtime `0` is treated as unknown rather than a short film.
+- Era boundaries are `1980/1981` and `2005/2006`.
+- Runtime boundaries are `90/91` and `170/171`.
+- The UI does not require gender and does not include gender in the mood profile.
+- Subgenre data is not used as a separate question because the dataset has insufficient
+  subgenre annotations.
