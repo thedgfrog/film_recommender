@@ -3,6 +3,7 @@ import unittest
 from ui.gui import (
     FilmRecommenderApp,
     active_questions,
+    build_question_explanation,
     has_recommendation_seed,
     load_questions,
     prolog_atom,
@@ -53,6 +54,7 @@ class FakeProlog:
                 "Why": why,
                 "Value": value,
                 "Label": label,
+                "Effect": f"Effect of {label}.",
             }
 
 
@@ -73,6 +75,21 @@ class WizardQuestionTests(unittest.TestCase):
                 ("auto", "Let the recommender choose"),
                 ("other", "Other genres"),
             ],
+        )
+        self.assertEqual(
+            questions[0]["effects"]["happy"], "Effect of Happy."
+        )
+
+    def test_why_explanation_lists_each_option_and_marks_selection(self):
+        question = load_questions(FakeProlog())[1]
+
+        explanation = build_question_explanation(question, "comedy")
+
+        self.assertIn("Suggestions for a happy mood.", explanation)
+        self.assertIn("- Comedy [selected]: Effect of Comedy.", explanation)
+        self.assertIn(
+            "- Let the recommender choose: Effect of Let the recommender choose.",
+            explanation,
         )
 
     def test_other_genres_are_conditional_and_all_moods_are_core(self):

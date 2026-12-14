@@ -61,6 +61,7 @@ ask_loop(Attr, Why, Options) :-
     ->  throw(user_quit)
     ;   Choice == why
     ->  format('  Why I ask: ~w~n', [Why]),
+        print_option_effects(Attr, Options),
         ask_loop(Attr, Why, Options)
     ;   Choice == invalid
     ->  writeln('  Please type a number from the list (? = why, q = quit).'),
@@ -69,6 +70,13 @@ ask_loop(Attr, Why, Options) :-
     ->  true
     ;   store_answer(Attr, Choice)
     ).
+
+print_option_effects(Attr, Options) :-
+    writeln('  What each option does:'),
+    forall(member(Value-Label, Options),
+           (   question_option_effect(Attr, Value, Effect),
+               format('    - ~w: ~w~n', [Label, Effect])
+           )).
 
 store_answer(genre_choice, Choice) :-
     wm_assert(genre_choice, Choice, 1.0),
@@ -119,7 +127,9 @@ show_inferences :-
     ;   sort(0, @>=, Hints, Sorted),
         nl, writeln('From your profile I would lean towards these genres:'),
         forall(member(CF-G, Sorted),
-               (   pct(CF, P), format('  - ~w (~d%)~n', [G, P]) ))
+               (   cf_text(CF, CFText),
+                   format('  - ~w (rule CF ~w)~n', [G, CFText])
+               ))
     ).
 
 show_results(Top) :-
@@ -133,10 +143,10 @@ show_each([], _).
 show_each([_-rec(T, CF, _)|Rest], N) :-
     film(T, Dir, Year, Genre, _, Dur, Country, Lead, Rating, _),
     refinement_status(T, Matched, Total, Relaxed),
-    pct(CF, P),
     runtime_label(Dur, Runtime),
-    format('~d. ~w (~w, ~w) - ~w, ~w, ~w, starring ~w~n    rating ~w/10, rule CF ~d%; refinements matched ~d/~d~n',
-           [N, T, Year, Dir, Genre, Runtime, Country, Lead, Rating, P,
+    cf_text(CF, CFText),
+    format('~d. ~w (~w, ~w) - ~w, ~w, ~w, starring ~w~n    rating ~w/10, rule CF ~w (not a probability); refinements matched ~d/~d~n',
+           [N, T, Year, Dir, Genre, Runtime, Country, Lead, Rating, CFText,
             Matched, Total]),
     (   Relaxed == none
     ->  true

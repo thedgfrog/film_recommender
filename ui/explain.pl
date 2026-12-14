@@ -9,9 +9,9 @@ print_trace :-
     nl, writeln('Forward-chaining trace (rules in the order they fired):'),
     (   trace_entry(_,_,_,_,_,_)
     ->  forall(trace_entry(Cycle, Id, Priority, Concl, CF, Others),
-               (   pct(CF, P),
-                   format('  cycle ~d: ~w (priority ~d) => ~w  [~d%]~n',
-                          [Cycle, Id, Priority, Concl, P]),
+               (   cf_text(CF, CFText),
+                   format('  cycle ~d: ~w (priority ~d) => ~w  [rule CF ~w]~n',
+                          [Cycle, Id, Priority, Concl, CFText]),
                    length(Others, N),
                    (   N > 0
                    ->  format('            chosen over ~d other applicable rule(s)~n', [N])
@@ -21,9 +21,10 @@ print_trace :-
     ).
 
 explain_item(_-rec(Title, CF, Proof)) :-
-    pct(CF, P),
     refinement_status(Title, Matched, Total, Relaxed),
-    nl, format('Why "~w"? Overall confidence ~d%~n', [Title, P]),
+    cf_text(CF, CFText),
+    nl, format('Why "~w"? Overall rule CF ~w (not a probability)~n',
+               [Title, CFText]),
     format('Optional refinements matched: ~d/~d~n', [Matched, Total]),
     (   Relaxed == none
     ->  true
@@ -34,19 +35,21 @@ explain_item(_-rec(Title, CF, Proof)) :-
 print_proof(leaf(Goal, CF, Note), Depth) :-
     indent(Depth),
     describe_goal(Goal, Text),
-    pct(CF, P),
-    format('- ~w: ~w [~d%]~n', [Text, Note, P]).
+    cf_text(CF, CFText),
+    format('- ~w: ~w [rule CF ~w]~n', [Text, Note, CFText]).
 print_proof(node(Goal, CF, RuleProofs), Depth) :-
     indent(Depth),
     describe_goal(Goal, Text),
-    pct(CF, P),
-    format('~w [~d%]~n', [Text, P]),
+    cf_text(CF, CFText),
+    format('~w [rule CF ~w]~n', [Text, CFText]),
     Next is Depth + 1,
     Inner is Depth + 2,
     forall(member(rp(Id, RuleCF, Subs, C), RuleProofs),
            (   indent(Next),
-               pct(C, PC),
-               format('by rule ~w (strength ~2f) => ~d%~n', [Id, RuleCF, PC]),
+               cf_text(RuleCF, RuleCFText),
+               cf_text(C, CText),
+               format('by rule ~w (strength ~w) => rule CF ~w~n',
+                      [Id, RuleCFText, CText]),
                forall(member(S, Subs), print_proof(S, Inner))
            )).
 

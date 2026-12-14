@@ -82,6 +82,11 @@ During console questions, enter `?` to explain why a question is asked. After a
 recommendation list is shown, enter a film number to inspect its proof tree. Enter
 `t` to view the forward-chaining trace.
 
+The question explanation lists what each answer does. Recommendations display the
+raw rule certainty factor (CF) in the range 0.0-1.0, without converting it to a
+rounded percentage; CF is not a probability. Film ratings are shown at the precision
+stored in the dataset.
+
 ## Prolog API
 
 To obtain a ranked list without starting the console dialogue:

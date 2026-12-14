@@ -52,6 +52,44 @@ genre_label('tv movie', 'TV movie').
 genre_label(war, 'War').
 genre_label(western, 'Western').
 
+question_option_effect(_, any, 'Adds no constraint to the recommendation.').
+question_option_effect(mood, Mood, Explanation) :-
+    mood_genres(Mood, Genres),
+    atomic_list_concat(Genres, ', ', GenreText),
+    format(atom(Explanation),
+           'Sets the mood profile to ~w. The system suggests these genres: ~w; each hint receives rule CF 0.6. These are suggestions, not an explicit genre choice.',
+           [Mood, GenreText]).
+question_option_effect(genre_choice, auto,
+    'Lets the system choose among genres suggested by the mood. The resulting mood-compatible genres constrain the candidates.').
+question_option_effect(genre_choice, other,
+    'Opens the complete dataset genre list. This is a navigation choice; choose a genre on the next question to filter recommendations.').
+question_option_effect(genre_choice, Genre,
+    'Sets an explicit genre. Only films tagged with this genre are eligible.') :-
+    genre_label(Genre, _).
+question_option_effect(genre_other, Genre,
+    'Sets an explicit genre from the full dataset list. Only films tagged with this genre are eligible.') :-
+    genre_label(Genre, _).
+question_option_effect(era, older,
+    'Keeps films released through 1980. This is a hard filter.').
+question_option_effect(era, decent,
+    'Keeps films released from 1981 through 2005. This is a hard filter.').
+question_option_effect(era, newer,
+    'Keeps films released from 2006 onward. This is a hard filter.').
+question_option_effect(duration, short,
+    'Prefers films with a known runtime of 90 minutes or less. This is a soft ranking refinement.').
+question_option_effect(duration, long,
+    'Prefers films with a known runtime of 91 through 170 minutes. This is a soft ranking refinement.').
+question_option_effect(duration, verylong,
+    'Prefers films with a known runtime over 170 minutes. This is a soft ranking refinement.').
+question_option_effect(origin, usa,
+    'Prefers productions whose listed countries include the United States. This is a soft ranking refinement.').
+question_option_effect(origin, foreign,
+    'Prefers productions whose listed countries do not include the United States. This is a soft ranking refinement.').
+question_option_effect(lead, m,
+    'Prefers films whose stored lead-gender value is male. This is a soft ranking refinement.').
+question_option_effect(lead, w,
+    'Prefers films whose stored lead-gender value is female. This is a soft ranking refinement.').
+
 question(preferences, era, [],
     'How old should the film be?',
     'If selected, this is a hard production-year filter.',

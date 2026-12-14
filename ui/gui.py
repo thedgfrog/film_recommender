@@ -21,7 +21,8 @@ def load_questions(prolog):
     indexes = {}
     query = (
         "question_option(Phase, Attr, ConditionAttr, ConditionValue, "
-        "Text, Why, Value, Label)"
+        "Text, Why, Value, Label), "
+        "question_option_effect(Attr, Value, Effect)"
     )
     for row in prolog.query(query):
         key = (
@@ -43,12 +44,25 @@ def load_questions(prolog):
                     "text": display_text(row["Text"]),
                     "why": display_text(row["Why"]),
                     "options": [],
+                    "effects": {},
                 }
             )
         questions[indexes[key]]["options"].append(
             (display_text(row["Value"]), display_text(row["Label"]))
         )
+        questions[indexes[key]]["effects"][display_text(row["Value"])] = (
+            display_text(row["Effect"])
+        )
     return questions
+
+
+def build_question_explanation(question, selected_value=""):
+    lines = [question["why"], "", "What each option does:"]
+    for value, label in question["options"]:
+        marker = " [selected]" if value == selected_value else ""
+        effect = question["effects"][value]
+        lines.append(f"- {label}{marker}: {effect}")
+    return "\n".join(lines)
 
 
 def active_questions(questions, answers):
@@ -207,7 +221,7 @@ class FilmRecommenderApp:
             ("title", "Film", 420),
             ("year", "Year", 70),
             ("rating", "Rating", 80),
-            ("certainty", "Rule CF", 75),
+            ("certainty", "Rule CF (0-1)", 105),
             ("refinements", "Filters met", 90),
         ):
             self.result_table.heading(column, text=heading)
@@ -439,7 +453,12 @@ class FilmRecommenderApp:
 
     def _show_why(self):
         if self.current_question is not None:
-            messagebox.showinfo("Why this question?", self.current_question["why"])
+            messagebox.showinfo(
+                "Why this question?",
+                build_question_explanation(
+                    self.current_question, self.choice.get()
+                ),
+            )
 
     def _recommend(self):
         question = self.current_question
@@ -478,8 +497,7 @@ class FilmRecommenderApp:
         )
         goal = (
             f"recommendation_row([{terms}], Index, Title, CF, Year, Director, "
-            "Genre, Minutes, Country, Rating, Matched, Total, Relaxed), "
-            "Percent is round(CF * 100)"
+            "Genre, Minutes, Country, Rating, Matched, Total, Relaxed)"
         )
         rows = []
         for row in self.prolog.query(goal, maxresult=5):
@@ -493,7 +511,7 @@ class FilmRecommenderApp:
                     "minutes": row["Minutes"],
                     "country": display_text(row["Country"]),
                     "rating": row["Rating"],
-                    "certainty": row["Percent"],
+                    "certainty": row["CF"],
                     "matched": row["Matched"],
                     "total": row["Total"],
                     "relaxed": display_text(row["Relaxed"]),
@@ -522,7 +540,7 @@ class FilmRecommenderApp:
                     row["title"],
                     row["year"],
                     row["rating"],
-                    f'{row["certainty"]}%',
+                    str(row["certainty"]),
                     (
                         f'{row["matched"]}/{row["total"]}'
                         if row["total"]
@@ -572,7 +590,7 @@ class FilmRecommenderApp:
         self.details.set(
             f'{row["director"]} ({row["year"]}) | {row["genre"]} | '
             f'{runtime} | {row["country"]} | '
-            f'Rating {row["rating"]}/10 | Rule CF {row["certainty"]}% | '
+            f'Rating {row["rating"]}/10 | Rule CF {row["certainty"]} (not a probability) | '
             f'{refinement_summary}'
         )
 

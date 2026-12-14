@@ -32,4 +32,4 @@ wm_assert(Attr, Val, CF) :-
 % MYCIN-style combination of two positive certainty factors.
 combine_cf(A, B, C) :- C is A + B * (1 - A).
 
-pct(CF, Percent) :- Percent is round(CF * 100).
+cf_text(CF, Text) :- format(atom(Text), '~w', [CF]).

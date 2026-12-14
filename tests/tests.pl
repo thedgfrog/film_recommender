@@ -89,12 +89,22 @@ test(subgenre_question_is_disabled) :-
 test(gender_is_not_a_profile_question) :-
     \+ question_option(profile, gender, _, _, _, _, _, _).
 
+test(every_question_option_has_an_effect_explanation) :-
+    \+ (   question(_, Attr, _, _, _, Options),
+           member(Value-_, Options),
+           \+ question_option_effect(Attr, Value, _)
+       ).
+
 :- end_tests(knowledge_base).
 
 :- begin_tests(forward_chaining).
 
 test(certainty_combination) :-
     combine_cf(0.5, 0.5, C), approx(C, 0.75).
+
+test(certainty_display_preserves_decimal_precision) :-
+    cf_text(0.5688, Text),
+    Text == '0.5688'.
 
 test(profile_hints) :-
     setup_profile([mood=happy]),
